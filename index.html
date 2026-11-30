@@ -1256,6 +1256,7 @@ function render(D) {
   L.forEach(l => { if (!CFG.KNOWN_LISTS.includes(String(l.id))) ALERTS.push(`Lista nueva en carpetas de sprint: <b>${esc(l.n)}</b> (${l.id}). Se incluyó automáticamente; confirma que debe sumarse.`); });
 
   const inSprint = T.filter(t => CFG.SPRINT_FOLDERS.includes(String(t.f)));
+  const BYID = {}; T.forEach(t => { BYID[String(t.id)] = t; });
   if (inSprint.length && inSprint.length % 100 === 0) ALERTS.push(`Las tareas de sprints suman exactamente ${inSprint.length}: posible corte de paginación. Revisa el número de páginas en Make.`);
   const known = new Set(Object.keys(CFG.BL_ST));
   const unkSt = [...new Set(T.map(t => low(t.s)).filter(s => !known.has(s)))];
@@ -1411,7 +1412,10 @@ function render(D) {
           : `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:20px;font-size:11px">◷ Por iniciar</span>`;
       const short = spNum(l) !== null ? "SP-" + spNum(l) : (/pase a prod/i.test(l.n) ? "PaP" : "•");
       const sid = b.key + "-" + String(l.id);
-      const rows = lt.filter(t => !t.pa && !CFG.EXCLUDE_S2.some(r => r.test(t.n))).map(t => {
+      /* tarea principal visible si ella o alguna de sus subtareas tiene el campo marcado */
+      const topOf = t => { let x = t, g = 0; while (x && x.pa && BYID[String(x.pa)] && g++ < 10) x = BYID[String(x.pa)]; return x; };
+      const tops = new Set(lt.map(t => String(topOf(t).id)));
+      const rows = inSprint.filter(t => String(t.l) === String(l.id) && !t.pa && tops.has(String(t.id)) && !CFG.EXCLUDE_S2.some(r => r.test(t.n))).map(t => {
         const [bg, fg, ic, lab] = S2ST(t.s);
         return `<tr><td style="padding:5px 12px;font-size:12px;border-bottom:1px solid #F0EDE6"><span style="color:${fg};font-weight:600;margin-right:6px">${ic}</span>${esc(t.n)}</td><td style="padding:5px 12px;text-align:right;border-bottom:1px solid #F0EDE6;white-space:nowrap"><span style="background:${bg};color:${fg};padding:1px 8px;border-radius:12px;font-size:11px">${esc(lab)}</span></td></tr>`;
       }).join("");
