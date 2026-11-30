@@ -1257,6 +1257,9 @@ function render(D) {
 
   const inSprint = T.filter(t => CFG.SPRINT_FOLDERS.includes(String(t.f)));
   const BYID = {}; T.forEach(t => { BYID[String(t.id)] = t; });
+  /* Tareas padre con subtareas no cuentan en el % (se cuentan sus subtareas) */
+  const HASCHILD = new Set(T.filter(t => t.pa).map(t => String(t.pa)));
+  const inCount = inSprint.filter(t => !HASCHILD.has(String(t.id)));
   if (inSprint.length && inSprint.length % 100 === 0) ALERTS.push(`Las tareas de sprints suman exactamente ${inSprint.length}: posible corte de paginación. Revisa el número de páginas en Make.`);
   const known = new Set(Object.keys(CFG.BL_ST));
   const unkSt = [...new Set(T.map(t => low(t.s)).filter(s => !known.has(s)))];
@@ -1314,14 +1317,14 @@ function render(D) {
   }
   let cardsHtml = "";
   CFG.CARDS.forEach(c => {
-    const ts = inSprint.filter(t => optOf(t) === c.p);
+    const ts = inCount.filter(t => optOf(t) === c.p);
     if (!ts.length) return;
     const done = ts.filter(t => isDone(t.s)).length;
     const blk = ts.filter(t => isBlk(t.s)), pend = ts.filter(t => isPend(t.s)), doing = ts.filter(t => !isDone(t.s) && !isBlk(t.s) && !isPend(t.s));
     const pct = capped(done, ts.length);
     const lids = [...new Set(ts.map(t => String(t.l)))].map(id => LS[id]).filter(l => l && (!c.home || String(l.fo) === c.home));
     sortLists(lids);
-    const st = lids.map(l => [l, spState(l, inSprint.filter(t => String(t.l) === String(l.id) && marked(t)))]);
+    const st = lids.map(l => [l, spState(l, inCount.filter(t => String(t.l) === String(l.id) && marked(t)))]);
     const closed = st.filter(x => x[1] === "cerrado").map(x => x[0]);
     const closedSp = closed.filter(l => spNum(l) !== null), closedOther = closed.filter(l => spNum(l) === null);
     const parts = [];
@@ -1391,7 +1394,7 @@ function render(D) {
   };
   let s2 = "";
   CFG.BLOCKS.forEach(b => {
-    const scope = inSprint.filter(t => String(t.f) === b.folder && marked(t) && (!b.opts || b.opts.includes(optOf(t))));
+    const scope = inCount.filter(t => String(t.f) === b.folder && marked(t) && (!b.opts || b.opts.includes(optOf(t))));
     if (!scope.length) return;
     const done = scope.filter(t => isDone(t.s)).length, pct = capped(done, scope.length);
     const lists = sortLists(L.filter(l => String(l.fo) === b.folder && scope.some(t => String(t.l) === String(l.id))));
@@ -1415,6 +1418,7 @@ function render(D) {
       /* tarea principal visible si ella o alguna de sus subtareas tiene el campo marcado */
       const topOf = t => { let x = t, g = 0; while (x && x.pa && BYID[String(x.pa)] && g++ < 10) x = BYID[String(x.pa)]; return x; };
       const tops = new Set(lt.map(t => String(topOf(t).id)));
+      inSprint.forEach(t => { if (String(t.l) === String(l.id) && !t.pa && marked(t) && (!b.opts || b.opts.includes(optOf(t)))) tops.add(String(t.id)); });
       const rows = inSprint.filter(t => String(t.l) === String(l.id) && !t.pa && tops.has(String(t.id)) && !CFG.EXCLUDE_S2.some(r => r.test(t.n))).map(t => {
         const [bg, fg, ic, lab] = S2ST(t.s);
         return `<tr><td style="padding:5px 12px;font-size:12px;border-bottom:1px solid #F0EDE6"><span style="color:${fg};font-weight:600;margin-right:6px">${ic}</span>${esc(t.n)}</td><td style="padding:5px 12px;text-align:right;border-bottom:1px solid #F0EDE6;white-space:nowrap"><span style="background:${bg};color:${fg};padding:1px 8px;border-radius:12px;font-size:11px">${esc(lab)}</span></td></tr>`;
@@ -1536,6 +1540,8 @@ function render(D) {
   </div>`;
 
   /* ===================== BORRADOR: banner + alertas ===================== */
+  const mp = inSprint.filter(t => marked(t) && HASCHILD.has(String(t.id))).length;
+  if (mp) ALERTS.push(`${mp} tareas padre con subtareas tienen el campo Proyectos Neoplata marcado; no se cuentan en el % (se cuentan sus subtareas).`);
   if (unmarked) ALERTS.push(`${unmarked} tareas/subtareas en carpetas de sprint sin el campo Proyectos Neoplata marcado (no se cuentan).`);
   if (PREVIEW) {
     const bx = document.getElementById("preview-box");
