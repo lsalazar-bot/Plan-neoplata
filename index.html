@@ -1410,19 +1410,32 @@ function render(D) {
       const lt = scope.filter(t => String(t.l) === String(l.id));
       const ld = lt.filter(t => isDone(t.s)).length, lp = capped(ld, lt.length), stt = spState(l, lt);
       const col = CFG.SP_COLORS[i % CFG.SP_COLORS.length];
-      const badge = stt === "cerrado" ? `<span style="background:#E8F5EE;color:#1D7A56;padding:3px 10px;border-radius:20px;font-size:11px">Completado · ${lp}%</span>`
-        : stt === "curso" ? `<span style="background:#EEF3FF;color:#2B1D8F;padding:3px 10px;border-radius:20px;font-size:11px">▶ En ejecución · ${lp}%</span>`
-          : `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:20px;font-size:11px">◷ Por iniciar</span>`;
       const short = spNum(l) !== null ? "SP-" + spNum(l) : (/pase a prod/i.test(l.n) ? "PaP" : "•");
       const sid = b.key + "-" + String(l.id);
       /* tarea principal visible si ella o alguna de sus subtareas tiene el campo marcado */
       const topOf = t => { let x = t, g = 0; while (x && x.pa && BYID[String(x.pa)] && g++ < 10) x = BYID[String(x.pa)]; return x; };
       const tops = new Set(lt.map(t => String(topOf(t).id)));
       inSprint.forEach(t => { if (String(t.l) === String(l.id) && !t.pa && marked(t) && (!b.opts || b.opts.includes(optOf(t)))) tops.add(String(t.id)); });
+      /* subtareas abiertas por tarea principal: así se explica cualquier % < 100 */
+      const openBy = {};
+      lt.forEach(t => { if (t.pa && !isDone(t.s)) { const k = String(topOf(t).id); openBy[k] = (openBy[k] || 0) + 1; } });
+      const pend = n => `${n} subtarea${n > 1 ? "s" : ""} pendiente${n > 1 ? "s" : ""}`;
+      let parentsOpen = 0;
       const rows = inSprint.filter(t => String(t.l) === String(l.id) && !t.pa && tops.has(String(t.id)) && !CFG.EXCLUDE_S2.some(r => r.test(t.n))).map(t => {
-        const [bg, fg, ic, lab] = S2ST(t.s);
+        let [bg, fg, ic, lab] = S2ST(t.s);
+        const op = openBy[String(t.id)] || 0;
+        if (!isDone(t.s)) parentsOpen++;
+        if (isDone(t.s) && op) { bg = "#FEF3C7"; fg = "#92400E"; ic = "◷"; lab = `Completado · ${pend(op)}`; }
         return `<tr><td style="padding:5px 12px;font-size:12px;border-bottom:1px solid #F0EDE6"><span style="color:${fg};font-weight:600;margin-right:6px">${ic}</span>${esc(t.n)}</td><td style="padding:5px 12px;text-align:right;border-bottom:1px solid #F0EDE6;white-space:nowrap"><span style="background:${bg};color:${fg};padding:1px 8px;border-radius:12px;font-size:11px">${esc(lab)}</span></td></tr>`;
       }).join("");
+      const openSubs = lt.filter(t => !isDone(t.s)).length;
+      const badge = stt === "iniciar" ? `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:20px;font-size:11px">◷ Por iniciar</span>`
+        : !openSubs ? `<span style="background:#E8F5EE;color:#1D7A56;padding:3px 10px;border-radius:20px;font-size:11px">Completado · 100%</span>`
+        : (!parentsOpen && rows) ? `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:20px;font-size:11px">Completado · ${pend(openSubs)}</span>`
+        : stt === "cerrado" ? (lt.filter(t => isBlk(t.s)).length === openSubs
+            ? `<span style="background:#FEE2E2;color:#991B1B;padding:3px 10px;border-radius:20px;font-size:11px">Cerrado · ${openSubs} bloqueada${openSubs > 1 ? "s" : ""}</span>`
+            : `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:20px;font-size:11px">Cerrado · ${openSubs} pendiente${openSubs > 1 ? "s" : ""}</span>`)
+        : `<span style="background:#EEF3FF;color:#2B1D8F;padding:3px 10px;border-radius:20px;font-size:11px">▶ En ejecución · ${lp}%</span>`;
       body += `
   <div class="bl-proj" style="margin-bottom:10px">
     <div class="bl-proj-header" style="background:${col}10;border-radius:12px 12px 0 0;cursor:pointer" onclick="toggleSP('${sid}')">
