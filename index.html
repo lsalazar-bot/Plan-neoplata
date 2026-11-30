@@ -1204,9 +1204,11 @@ const CFG = {
   /* Listas conocidas: una lista nueva en las carpetas de sprint genera alerta en el borrador */
   KNOWN_LISTS: ["901414253154", "901414773207", "901415654764", "901416204623", "901416622210", "901417050452", "901417459338",
     "901418870798", "901419591361", "901421127089", "901421771859", "901422701666", "901423343974", "901417316391", "901419780000",
-    "901421433576", "901422701655", "901423265847", "901418343879", "901419571734", "901420951770", "901421605115", "901419645884", "901422802772"],
+    "901421433576", "901422701655", "901423265847", "901418343879", "901419571734", "901420951770", "901421605115", "901419645884", "901422802772", "901423420138"],
   /* Forzar estado de un sprint si hiciera falta: { "<list_id>": "cerrado" | "curso" | "iniciar" } */
-  SPRINT_OVERRIDE: {}
+  SPRINT_OVERRIDE: {},
+  /* Listas excluidas temporalmente: { "<list_id>": "AAAA-MM-DD" } se ignoran mientras el corte sea anterior a esa fecha */
+  EXCLUDE_LISTS_UNTIL: { "901423420138": "2026-12-07" }
 };
 
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -1242,7 +1244,8 @@ function render(D) {
   const corteTxt = `${C.d} ${MES[C.m]} ${C.y}`;
   const corteNum = `${String(C.d).padStart(2, "0")}/${String(C.m + 1).padStart(2, "0")}/${C.y}`;
   /* Tareas tipo "Cierre Proyecto" (custom_item_id 1013) no cuentan en ninguna sección */
-  const T = (D.tareas || []).filter(t => String(t.ct ?? "") !== "1013"), L = D.listas || [];
+  const EXL = new Set(Object.entries(CFG.EXCLUDE_LISTS_UNTIL || {}).filter(([, d]) => nowMs < new Date(d + "T00:00:00-04:00").getTime()).map(([id]) => id));
+  const T = (D.tareas || []).filter(t => String(t.ct ?? "") !== "1013" && !EXL.has(String(t.l))), L = (D.listas || []).filter(l => !EXL.has(String(l.id)));
 
   /* cabecera */
   const hd = document.getElementById("hdr-fecha"); if (hd) hd.textContent = corteTxt;
